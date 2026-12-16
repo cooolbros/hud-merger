@@ -24,12 +24,12 @@ public static class HUDAnimationsSerializer
 			{
 				switch (tokeniser.Read())
 				{
-					case VDFToken { Type: VDFTokenType.String } token when StringComparer.OrdinalIgnoreCase.Equals(token.Value, "event"):
+					case Text(string Event) when StringComparer.OrdinalIgnoreCase.Equals(Event, "event"):
 						hudAnimations.Add(ReadEvent(tokeniser));
 						break;
 					case null:
 						return hudAnimations;
-					case VDFToken token:
+					case var token:
 						throw new VDFSyntaxException(
 							token,
 							["'event'"],
@@ -45,7 +45,7 @@ public static class HUDAnimationsSerializer
 		{
 			string eventName = tokeniser.Read() switch
 			{
-				VDFToken { Type: VDFTokenType.String } token => token.Value,
+				Text(string Value) => Value,
 				var token => throw new VDFSyntaxException(
 					token,
 					["event name"],
@@ -55,14 +55,20 @@ public static class HUDAnimationsSerializer
 				)
 			};
 
-			string? conditional = tokeniser.Read(true) switch
+			string? conditional;
+
+			if (tokeniser.Read(true) is Conditional(string Conditional))
 			{
-				VDFToken { Type: VDFTokenType.Conditional } => tokeniser.Read(false)!.Value.Value,
-				_ => null,
-			};
+				conditional = Conditional;
+				tokeniser.Read();
+			}
+			else
+			{
+				conditional = null;
+			}
 
 			VDFToken? openingBraceToken = tokeniser.Read();
-			if (openingBraceToken is not { Type: VDFTokenType.ControlCharacter, Value: "{" })
+			if (openingBraceToken is not OpenBrace)
 			{
 				throw new VDFSyntaxException(
 					openingBraceToken,
@@ -79,10 +85,10 @@ public static class HUDAnimationsSerializer
 			{
 				switch (tokeniser.Read())
 				{
-					case VDFToken { Type: VDFTokenType.String } token:
-						animations.Add(ReadAnimation(tokeniser, token.Value));
+					case Text(string Command):
+						animations.Add(ReadAnimation(tokeniser, Command));
 						break;
-					case VDFToken { Type: VDFTokenType.ControlCharacter, Value: "}" }:
+					case CloseBrace:
 						return new KeyValue
 						{
 							Key = eventName,
@@ -106,8 +112,8 @@ public static class HUDAnimationsSerializer
 			string ReadString()
 			{
 				VDFToken? token = tokeniser.Read();
-				return token is { Type: VDFTokenType.String }
-					? token.Value.Value
+				return token is Text(string Value)
+					? Value
 					: throw new VDFSyntaxException(
 						token,
 						["value"],
@@ -149,7 +155,7 @@ public static class HUDAnimationsSerializer
 				catch (FormatException)
 				{
 					throw new VDFSyntaxException(
-						new VDFToken { Type = VDFTokenType.String, Value = value },
+						new Text(value),
 						["number"],
 						tokeniser.Index,
 						tokeniser.Line,
@@ -165,7 +171,7 @@ public static class HUDAnimationsSerializer
 					"1" => true,
 					"0" => false,
 					var str => throw new VDFSyntaxException(
-						new VDFToken { Type = VDFTokenType.String, Value = str },
+						new Text(str),
 						["'1'", "'0'"],
 						tokeniser.Index,
 						tokeniser.Line,
@@ -176,9 +182,13 @@ public static class HUDAnimationsSerializer
 
 			string? ReadConditional()
 			{
-				return tokeniser.Read(true) is { Type: VDFTokenType.Conditional }
-					? tokeniser.Read(false)!.Value.Value
-					: null;
+				if (tokeniser.Read(true) is Conditional(string Value))
+				{
+					tokeniser.Read();
+					return Value;
+				}
+
+				return null;
 			}
 
 			return command.ToLowerInvariant() switch
@@ -200,7 +210,7 @@ public static class HUDAnimationsSerializer
 						"pulse" => new PulseInterpolator { Frequency = ReadNumber() },
 						"spline" => new SplineInterpolator(),
 						string interpolator => throw new VDFSyntaxException(
-							new VDFToken { Type = VDFTokenType.String, Value = interpolator },
+							new Text(interpolator),
 							["Accel", "Bias", "Bounce", "DeAccel", "Flicker", "Gain", "Linear", "Pulse", "Spline"],
 							tokeniser.Index,
 							tokeniser.Line,
@@ -294,7 +304,7 @@ public static class HUDAnimationsSerializer
 					Conditional = ReadConditional()
 				},
 				string str => throw new VDFSyntaxException(
-					new VDFToken { Type = VDFTokenType.String, Value = str },
+					new Text(str),
 					["Animate", "FireCommand", "PlaySound", "RunEvent", "RunEventChild", "SetFont", "SetInputEnabled", "SetString", "SetTexture", "SetVisible", "StopAnimation", "StopEvent", "StopPanelAnimations"],
 					tokeniser.Index,
 					tokeniser.Line,

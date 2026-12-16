@@ -73,14 +73,15 @@ public class VDFTokeniser(string str)
 		switch (Str[index])
 		{
 			case '{':
+				{
+					token = new OpenBrace();
+					index++;
+					character++;
+					break;
+				}
 			case '}':
 				{
-					token = new VDFToken
-					{
-						Type = VDFTokenType.ControlCharacter,
-						Value = Str[index].ToString(),
-					};
-
+					token = new CloseBrace();
 					index++;
 					character++;
 					break;
@@ -96,7 +97,7 @@ public class VDFTokeniser(string str)
 						if (index >= Str.Length)
 						{
 							throw new VDFSyntaxException(
-								new VDFToken { Type = VDFTokenType.String, Value = "EOF" },
+								null,
 								["char", "\""],
 								index,
 								line,
@@ -116,7 +117,7 @@ public class VDFTokeniser(string str)
 							if (index >= Str.Length)
 							{
 								throw new VDFSyntaxException(
-									new VDFToken { Type = VDFTokenType.String, Value = "EOF" },
+									null,
 									["char"],
 									index,
 									line,
@@ -127,7 +128,7 @@ public class VDFTokeniser(string str)
 						else if (Str[index] == '\n')
 						{
 							throw new VDFSyntaxException(
-								new VDFToken { Type = VDFTokenType.String, Value = "\\n" },
+								new Text("\\n"),
 								["\""],
 								index,
 								line,
@@ -143,12 +144,7 @@ public class VDFTokeniser(string str)
 					index++;
 					character++;
 
-					token = new VDFToken
-					{
-						Type = VDFTokenType.String,
-						Value = Str[start..end],
-					};
-
+					token = new Text(Str[start..end]);
 					break;
 				}
 			default:
@@ -170,7 +166,7 @@ public class VDFTokeniser(string str)
 							if (index >= Str.Length)
 							{
 								throw new VDFSyntaxException(
-									new VDFToken { Type = VDFTokenType.String, Value = "EOF" },
+									null,
 									["char"],
 									index,
 									line,
@@ -187,12 +183,7 @@ public class VDFTokeniser(string str)
 
 					string str = Str[start..end];
 
-					token = new VDFToken
-					{
-						Type = str.StartsWith('[') && str.EndsWith(']') ? VDFTokenType.Conditional : VDFTokenType.String,
-						Value = str,
-					};
-
+					token = str.StartsWith('[') && str.EndsWith(']') ? new Conditional(str) : new Text(str);
 					break;
 				}
 		}

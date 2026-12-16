@@ -19,7 +19,7 @@ public static class VDFSerializer
 			{
 				KeyValue? keyValue = tokeniser.Read() switch
 				{
-					{ Type: VDFTokenType.ControlCharacter, Value: "}" } when isObject => null,
+					CloseBrace when isObject => null,
 					null when !isObject => null,
 					null => throw new VDFSyntaxException(
 						null,
@@ -28,8 +28,8 @@ public static class VDFSerializer
 						tokeniser.Line,
 						tokeniser.Character
 					),
-					{ Type: VDFTokenType.String } token => ReadKeyValue(tokeniser, token.Value),
-					VDFToken token => throw new VDFSyntaxException(
+					Text(string Value) => ReadKeyValue(tokeniser, Value),
+					var token => throw new VDFSyntaxException(
 						token,
 						["key"],
 						tokeniser.Index,
@@ -55,9 +55,9 @@ public static class VDFSerializer
 
 			string? conditional;
 
-			if (valueToken is { Type: VDFTokenType.Conditional })
+			if (valueToken is Conditional(string Conditional))
 			{
-				conditional = valueToken.Value.Value;
+				conditional = Conditional;
 				valueToken = tokeniser.Read();
 			}
 			else
@@ -67,27 +67,20 @@ public static class VDFSerializer
 
 			return valueToken switch
 			{
-				{ Type: VDFTokenType.ControlCharacter, Value: "{" } => new KeyValue
+				OpenBrace => new KeyValue
 				{
 					Key = key,
 					Value = ReadKeyValues(tokeniser, true),
 					Conditional = conditional,
 				},
-				{ Type: VDFTokenType.String } token => new KeyValue
+				Text(string Value) => new KeyValue
 				{
 					Key = key,
-					Value = token.Value,
+					Value = Value,
 					Conditional = ReadConditional(tokeniser) ?? conditional,
 				},
-				VDFToken token => throw new VDFSyntaxException(
+				var token => throw new VDFSyntaxException(
 					token,
-					["value", "{"],
-					tokeniser.Index,
-					tokeniser.Line,
-					tokeniser.Character
-				),
-				null => throw new VDFSyntaxException(
-					null,
 					["value", "{"],
 					tokeniser.Index,
 					tokeniser.Line,
@@ -98,10 +91,10 @@ public static class VDFSerializer
 
 		static string? ReadConditional(VDFTokeniser tokeniser)
 		{
-			if (tokeniser.Read(true) is { Type: VDFTokenType.Conditional } token)
+			if (tokeniser.Read(true) is Conditional(string Value))
 			{
 				tokeniser.Read();
-				return token.Value;
+				return Value;
 			}
 
 			return null;
