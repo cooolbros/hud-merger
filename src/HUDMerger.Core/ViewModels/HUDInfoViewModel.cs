@@ -1,24 +1,18 @@
 using System;
+using CommunityToolkit.Mvvm.ComponentModel;
 using HUDMerger.Core.Models;
 
 namespace HUDMerger.Core.ViewModels;
 
-public class HUDInfoViewModel(string locationType, HUD? hud) : ViewModelBase
+public partial class HUDInfoViewModel(string locationType, HUD? hud) : ViewModelBase
 {
 	private readonly string _locationType = locationType;
 
-	private HUD? _hud = hud;
-	public HUD? HUD
-	{
-		get => _hud;
-		set
-		{
-			_hud = value;
-			OnPropertyChanged(nameof(Name));
-			OnPropertyChanged(nameof(FolderPath));
-		}
-	}
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Name))]
+	[NotifyPropertyChangedFor(nameof(FolderPath))]
+	public partial HUD? HUD { get; set; } = hud;
 
-	public string? Name => _hud?.Name.Replace("_", "__");
-	public string? FolderPath => _hud?.FolderPath ?? $"HUD to copy files {_locationType}";
+	public string? Name => HUD?.Name.Replace("_", "__");
+	public string? FolderPath => HUD?.FolderPath ?? $"HUD to copy files {_locationType}";
 }

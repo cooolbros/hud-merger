@@ -5,39 +5,19 @@ using System.Linq;
 
 namespace HUDMerger.Core.ViewModels;
 
-public class TargetHUDPanelsListViewModel : ViewModelBase
+public class TargetHUDPanelsListViewModel(List<HUDPanelViewModel> hudPanelViewModels) : ViewModelBase
 {
-	private readonly IEnumerable<HUDPanelViewModel> HUDPanelViewModels;
+	private readonly List<HUDPanelViewModel> HUDPanelViewModels = hudPanelViewModels;
 
-	private ObservableCollection<HUDPanelViewModel> _hudPanelsCollectionView;
-	public ObservableCollection<HUDPanelViewModel> HUDPanelsCollectionView
-	{
-		get => _hudPanelsCollectionView;
-		private set
+	public ObservableCollection<HUDPanelViewModel> HUDPanelsCollectionView => new ObservableCollection<HUDPanelViewModel>(
+		HUDPanelViewModels.Where((hudPanelViewModel) =>
 		{
-			_hudPanelsCollectionView = value;
-			OnPropertyChanged();
-		}
-	}
-
-	public TargetHUDPanelsListViewModel(IEnumerable<HUDPanelViewModel> hudPanelViewModels)
-	{
-		HUDPanelViewModels = hudPanelViewModels;
-		_hudPanelsCollectionView = new ObservableCollection<HUDPanelViewModel>(
-			HUDPanelViewModels.Where((hudPanelViewModel) =>
-			{
-				return hudPanelViewModel.Selected;
-			})
-		);
-	}
+			return hudPanelViewModel.Selected;
+		})
+	);
 
 	public void Refresh()
 	{
-		HUDPanelsCollectionView = new ObservableCollection<HUDPanelViewModel>(
-			HUDPanelViewModels.Where((hudPanelViewModel) =>
-			{
-				return hudPanelViewModel.Selected;
-			})
-		);
+		OnPropertyChanged(nameof(HUDPanelsCollectionView));
 	}
 }

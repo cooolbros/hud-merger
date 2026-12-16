@@ -2,56 +2,23 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace HUDMerger.Core.ViewModels;
 
-public class SourceHUDPanelsListViewModel : ViewModelBase
+public partial class SourceHUDPanelsListViewModel(List<HUDPanelViewModel> hudPanelViewModels) : ViewModelBase
 {
-	private readonly IEnumerable<HUDPanelViewModel> HUDPanelViewModels;
+	private readonly List<HUDPanelViewModel> HUDPanelViewModels = hudPanelViewModels;
 
-	private ObservableCollection<HUDPanelViewModel> _hudPanelsCollectionView;
-	public ObservableCollection<HUDPanelViewModel> HUDPanelsCollectionView
-	{
-		get => _hudPanelsCollectionView;
-		private set
+	public ObservableCollection<HUDPanelViewModel> HUDPanelsCollectionView => new ObservableCollection<HUDPanelViewModel>(
+		HUDPanelViewModels.Where((hudPanelViewModel) =>
 		{
-			_hudPanelsCollectionView = value;
-			OnPropertyChanged();
-		}
-	}
+			return hudPanelViewModel.HUDPanel.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+				|| hudPanelViewModel.HUDPanel.Main.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
+		})
+	);
 
-	private string _searchText = "";
-	public string SearchText
-	{
-		get => _searchText;
-		set
-		{
-			_searchText = value;
-			OnPropertyChanged();
-			Refresh();
-		}
-	}
-
-	public SourceHUDPanelsListViewModel(IEnumerable<HUDPanelViewModel> hudPanelViewModels)
-	{
-		HUDPanelViewModels = hudPanelViewModels;
-		_hudPanelsCollectionView = new ObservableCollection<HUDPanelViewModel>(
-			HUDPanelViewModels.Where((hudPanelViewModel) =>
-			{
-				return hudPanelViewModel.HUDPanel.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
-					|| hudPanelViewModel.HUDPanel.Main.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
-			})
-		);
-	}
-
-	public void Refresh()
-	{
-		HUDPanelsCollectionView = new ObservableCollection<HUDPanelViewModel>(
-			HUDPanelViewModels.Where((hudPanelViewModel) =>
-			{
-				return hudPanelViewModel.HUDPanel.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
-					|| hudPanelViewModel.HUDPanel.Main.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
-			})
-		);
-	}
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HUDPanelsCollectionView))]
+	public partial string SearchText { get; set; } = "";
 }

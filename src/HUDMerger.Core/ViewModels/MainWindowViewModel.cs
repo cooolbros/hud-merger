@@ -1,127 +1,95 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.IO;
-using System.Threading;
+using System.Linq;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Discord;
-using HUDMerger.Core.Commands;
 using HUDMerger.Core.Models;
 using HUDMerger.Core.Services;
 
 namespace HUDMerger.Core.ViewModels;
 
-public class MainWindowViewModel : ViewModelBase
+public partial class MainWindowViewModel : ViewModelBase
 {
 	private readonly ISettingsService SettingsService;
 	private readonly IFolderPickerService FolderPickerService;
 	private readonly ISettingsWindowService SettingsWindowService;
+	private readonly IQuitService QuitService;
 	private readonly IAboutWindowService AboutWindowService;
+	private readonly IMessageBoxService MessageBoxService;
 
 	private static readonly Channel<(string? sourceName, string? targetName)> DiscordChannel = Channel.CreateBounded<(string? sourceName, string? targetName)>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
 
-	// File
-	public ICommand LoadSourceHUDCommand { get; }
-	public ICommand LoadTargetHUDCommand { get; }
-	public ICommand ShowSettingsWindowCommand { get; }
-	public ICommand QuitCommand { get; }
-
-	// About
-	public ICommand ShowAboutWindowCommand { get; }
-
 	public readonly List<HUDPanelViewModel> HUDPanelViewModels = [];
 
-	private HUD? _sourceHUD;
-	public HUD? SourceHUD
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(MergeCommand))]
+	public partial HUD? SourceHUD { get; private set; }
+
+	partial void OnSourceHUDChanged(HUD? value)
 	{
-		get => _sourceHUD;
-		set
-		{
-			_sourceHUD = value;
-			OnPropertyChanged();
-			DiscordChannel.Writer.TryWrite((SourceHUD?.Name, TargetHUD?.Name));
-		}
+		DiscordChannel.Writer.TryWrite((SourceHUD?.Name, TargetHUD?.Name));
 	}
 
-	private HUD? _targetHUD;
-	public HUD? TargetHUD
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(MergeCommand))]
+	public partial HUD? TargetHUD { get; private set; }
+
+	partial void OnTargetHUDChanged(HUD? value)
 	{
-		get => _targetHUD;
-		set
-		{
-			_targetHUD = value;
-			OnPropertyChanged();
-			DiscordChannel.Writer.TryWrite((SourceHUD?.Name, TargetHUD?.Name));
-		}
+		DiscordChannel.Writer.TryWrite((SourceHUD?.Name, TargetHUD?.Name));
 	}
 
 	public HUDInfoViewModel SourceHUDInfoViewModel { get; }
 	public HUDInfoViewModel TargetHUDInfoViewModel { get; }
 
-	private ViewModelBase _sourceHUDPanelsListViewModel;
-	public ViewModelBase SourceHUDPanelsListViewModel
-	{
-		get => _sourceHUDPanelsListViewModel;
-		set
-		{
-			_sourceHUDPanelsListViewModel = value;
-			OnPropertyChanged();
-		}
-	}
+	[ObservableProperty]
+	public partial ViewModelBase SourceHUDPanelsListViewModel { get; private set; }
 
-	private ViewModelBase _targetHUDPanelsListViewModel;
-	public ViewModelBase TargetHUDPanelsListViewModel
-	{
-		get => _targetHUDPanelsListViewModel;
-		set
-		{
-			_targetHUDPanelsListViewModel = value;
-			OnPropertyChanged();
-		}
-	}
-
-	public MergeCommand MergeCommand { get; }
+	[ObservableProperty]
+	public partial ViewModelBase TargetHUDPanelsListViewModel { get; private set; }
 
 	public MainWindowViewModel(ISettingsService settingsService, IFolderPickerService folderPickerService, ISettingsWindowService settingsWindowService, IAboutWindowService aboutWindowService, IQuitService quitService, IMessageBoxService messageBoxService)
 	{
 		SettingsService = settingsService;
 		FolderPickerService = folderPickerService;
 		SettingsWindowService = settingsWindowService;
+		QuitService = quitService;
 		AboutWindowService = aboutWindowService;
-
-		LoadSourceHUDCommand = new AsyncRelayCommand(LoadSourceHUD);
-		LoadTargetHUDCommand = new AsyncRelayCommand(LoadTargetHUD);
-		ShowSettingsWindowCommand = new RelayCommand(ShowSettingsWindow);
-		QuitCommand = new RelayCommand(quitService.Quit);
-
-		ShowAboutWindowCommand = new RelayCommand(ShowAboutWindow);
+		MessageBoxService = messageBoxService;
 
 		SourceHUDInfoViewModel = new HUDInfoViewModel("from", SourceHUD);
 		TargetHUDInfoViewModel = new HUDInfoViewModel("to", TargetHUD);
 
-		_sourceHUDPanelsListViewModel = new SelectHUDViewModel(LoadSourceHUDCommand);
-		_targetHUDPanelsListViewModel = new SelectHUDViewModel(LoadTargetHUDCommand);
-
-		MergeCommand = new MergeCommand(this, SettingsService, messageBoxService);
+		SourceHUDPanelsListViewModel = new SelectHUDViewModel(LoadSourceHUDCommand);
+		TargetHUDPanelsListViewModel = new SelectHUDViewModel(LoadTargetHUDCommand);
 
 		ChannelReader<(string? sourceName, string? targetName)> reader = DiscordChannel.Reader;
 		Task.Run(async () => await DiscordRichPresence(reader));
 	}
 
+	[RelayCommand]
 	private void ShowSettingsWindow()
 	{
 		SettingsWindowService.Show(new SettingsWindowViewModel(SettingsService));
 	}
 
+	[RelayCommand]
+	private void Quit()
+	{
+		QuitService.Quit();
+	}
+
+	[RelayCommand]
 	private void ShowAboutWindow()
 	{
 		AboutWindowService.Show(new AboutWindowViewModel());
 	}
 
+	[RelayCommand]
 	private async Task LoadSourceHUD()
 	{
 		string? folderName = await FolderPickerService.PickFolderAsync();
@@ -151,6 +119,7 @@ public class MainWindowViewModel : ViewModelBase
 		}
 	}
 
+	[RelayCommand]
 	private async Task LoadTargetHUD()
 	{
 		string? folderName = await FolderPickerService.PickFolderAsync();
@@ -172,6 +141,65 @@ public class MainWindowViewModel : ViewModelBase
 		{
 			targetHUDPanelsListViewModel.Refresh();
 		}
+	}
+
+	[RelayCommand(CanExecute = nameof(CanMerge))]
+	private void Merge()
+	{
+		try
+		{
+#if !DEBUG
+			static bool PathContainsPath(string parentDir, string subDir)
+			{
+				string relativeDirectory = Path.GetRelativePath(parentDir, subDir);
+				return !relativeDirectory.StartsWith("..") && !Path.IsPathRooted(relativeDirectory);
+			}
+
+			bool teamFortress2FolderContainsTarget = PathContainsPath(Path.Join(SettingsService.Settings.TeamFortress2Folder, "tf\\custom"), _mainWindowViewModel.TargetHUD!.FolderPath);
+
+			Process[] processes;
+
+			if (teamFortress2FolderContainsTarget)
+			{
+				processes = [
+					..Process.GetProcessesByName("hl2"),
+					..Process.GetProcessesByName("tf"),
+					..Process.GetProcessesByName("tf_win64"),
+				];
+			}
+			else
+			{
+				processes = [];
+			}
+
+			if (teamFortress2FolderContainsTarget && processes.Length != 0)
+			{
+				MessageBoxService.ShowException(new Exception("TF2 process open, cannot merge!"), "TF2 Open Error");
+				return;
+			}
+#endif
+
+			HUD.Merge(
+				SourceHUD!,
+				TargetHUD!,
+				HUDPanelViewModels
+					.Where((hudPanelViewModel) => hudPanelViewModel.Selected)
+					.Select((hudPanelViewModel) => hudPanelViewModel.HUDPanel)
+					.ToArray(),
+				SettingsService
+			);
+
+			MessageBoxService.Show("Done!");
+		}
+		catch (Exception e)
+		{
+			MessageBoxService.ShowException(e, "Error");
+		}
+	}
+
+	private bool CanMerge()
+	{
+		return SourceHUD is not null && TargetHUD is not null;
 	}
 
 	private static async Task DiscordRichPresence(ChannelReader<(string? sourceName, string? targetName)> reader)

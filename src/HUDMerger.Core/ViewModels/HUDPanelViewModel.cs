@@ -1,32 +1,22 @@
 ﻿using System;
-using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HUDMerger.Core.Models;
 
 namespace HUDMerger.Core.ViewModels;
 
-public class HUDPanelViewModel : ViewModelBase
+public partial class HUDPanelViewModel(HUDPanel hudPanel) : ViewModelBase
 {
-	public readonly HUDPanel HUDPanel;
+	public readonly HUDPanel HUDPanel = hudPanel;
 
 	public string Name => HUDPanel.Name;
 
-	private bool _selected;
-	public bool Selected
-	{
-		get => _selected;
-		set
-		{
-			_selected = value;
-			OnPropertyChanged();
-		}
-	}
+	[ObservableProperty]
+	public partial bool Selected { get; private set; } = false;
 
-	public ICommand ToggleSelectedCommand { get; }
-
-	public HUDPanelViewModel(HUDPanel hudPanel)
+	[RelayCommand]
+	public void ToggleSelected()
 	{
-		HUDPanel = hudPanel;
-		ToggleSelectedCommand = new RelayCommand(() => Selected = !Selected);
+		Selected = !Selected;
 	}
 }
