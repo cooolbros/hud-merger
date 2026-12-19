@@ -133,7 +133,7 @@ public abstract class SchemeBase : IScheme
 
 				foreach (KeyValuePair<KeyValue, HashSet<KeyValue>?> font in baseScheme.Fonts)
 				{
-					if (scheme.Borders.TryGetValue(font.Key, out dynamic? value))
+					if (scheme.Fonts.TryGetValue(font.Key, out HashSet<KeyValue>? value))
 					{
 						if (value is HashSet<KeyValue> existingFont && font.Value is IEnumerable<KeyValue> fontValues)
 						{
