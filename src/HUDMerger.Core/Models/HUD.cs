@@ -909,9 +909,10 @@ public class HUD(string folderPath)
 				);
 			}
 
+			// Remove all target scheme fonts that have not already been replaced by the source
 			foreach (KeyValue e in targetFonts)
 			{
-				targetFonts.Remove(e);
+				targetSourceSchemeFonts.Remove(e);
 			}
 		}
 
