@@ -37,7 +37,7 @@ public class HUD(string folderPath)
 	public string FolderPath { get; } = folderPath;
 
 	public HUDPanel[] Panels { get; } = JsonSerializer
-		.Deserialize<HUDPanel[]>(File.OpenRead("Resources\\Panels.json"))!
+		.Deserialize<HUDPanel[]>(File.OpenRead(Path.Join(AppContext.BaseDirectory, "Resources\\Panels.json")))!
 		.OrderBy((panel) => panel.Name)
 		.Where((panel) =>
 		{

@@ -16,7 +16,7 @@ public partial class Dependencies
 	[GeneratedRegex(@"_(minmode|(lo|hi)def)$", RegexOptions.Compiled)]
 	private static partial Regex ResolutionKeysRegex();
 
-	private static readonly Dependencies PropertyNames = JsonSerializer.Deserialize<Dependencies>(File.ReadAllText("Resources\\Dependencies.json"))!;
+	private static readonly Dependencies PropertyNames = JsonSerializer.Deserialize<Dependencies>(File.OpenRead(Path.Join(AppContext.BaseDirectory, "Resources\\Dependencies.json")))!;
 
 	public SchemeDependencies ClientScheme { get; init; } = new();
 	public SchemeDependencies SourceScheme { get; init; } = new();
