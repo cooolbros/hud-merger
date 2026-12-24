@@ -22,6 +22,6 @@ public sealed class KeyComparer : KeyValueComparer
 
 	public override int GetHashCode([DisallowNull] KeyValue obj)
 	{
-		return HashCode.Combine(obj.Key.ToLower(), obj.Conditional?.ToLower());
+		return HashCode.Combine(obj.Key.ToLowerInvariant(), obj.Conditional?.ToUpperInvariant());
 	}
 }

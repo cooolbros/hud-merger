@@ -4,8 +4,8 @@ using VDF.Models;
 
 namespace HUDAnimations.Models;
 
-public class HUDAnimationsFile : List<KeyValue>
+public class HUDAnimationsFile : List<HUDAnimationsEvent>
 {
 	public HUDAnimationsFile() { }
-	public HUDAnimationsFile(IEnumerable<KeyValue> collection) : base(collection) { }
+	public HUDAnimationsFile(List<HUDAnimationsEvent> collection) : base(collection) { }
 }

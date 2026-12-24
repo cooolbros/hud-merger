@@ -95,29 +95,33 @@ public partial class Dependencies
 	{
 		keyValues.ForAll((KeyValue keyValue) =>
 		{
-			if (keyValue.Value is KeyValues) return;
+			if (keyValue.Value is not string value)
+			{
+				return;
+			}
+
 			string key = ResolutionKeysRegex().Replace(keyValue.Key, "");
 
 			// Colours
 			if (PropertyNames.ClientScheme.Colours.Contains(key))
 			{
-				ClientScheme.Colours.Add(keyValue.Value);
+				ClientScheme.Colours.Add(value);
 			}
 
 			// Borders
 			if (PropertyNames.ClientScheme.Borders.Contains(key))
 			{
-				ClientScheme.Borders.Add(keyValue.Value);
+				ClientScheme.Borders.Add(value);
 			}
 
 			// Fonts
 			if (PropertyNames.ClientScheme.Fonts.Contains(key))
 			{
-				ClientScheme.Fonts.Add(keyValue.Value);
+				ClientScheme.Fonts.Add(value);
 			}
 
 			// Language
-			if (PropertyNames.LanguageTokens.Contains(key) && keyValue.Value is string value && value.StartsWith('#'))
+			if (PropertyNames.LanguageTokens.Contains(key) && value.StartsWith('#'))
 			{
 				LanguageTokens.Add(value);
 			}

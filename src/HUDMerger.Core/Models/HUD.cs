@@ -87,10 +87,10 @@ public class HUD(string folderPath)
 
 						foreach (string key in panel.RequiredKeyValue.KeyPath)
 						{
-							dynamic value = obj.FirstOrDefault((keyValue) => keyValue.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
-							if (value != null)
+							StringOrKeyValues value = obj.FirstOrDefault((keyValue) => keyValue.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
+							if (value is KeyValues kvs)
 							{
-								obj = value;
+								obj = kvs;
 							}
 							else
 							{
@@ -216,7 +216,7 @@ public class HUD(string folderPath)
 				.Where((entry) => entry.Key.Equals(hudLayoutEntry, StringComparison.OrdinalIgnoreCase))
 				.ToList();
 
-			foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> entry in sourceHUDLayout[hudLayoutEntry])
+			foreach (KeyValuePair<KeyValue, KeyValues> entry in sourceHUDLayout[hudLayoutEntry])
 			{
 				KeyValue targetEntry = targetEntries.FirstOrDefault((kv) => KeyValueComparer.KeyComparer.Equals(kv, entry.Key));
 
@@ -240,7 +240,7 @@ public class HUD(string folderPath)
 						.Select((entry) => KeyValuePair.Create(entry, sourceEntry.IndexOf(entry)))
 						.ToDictionary(KeyValueComparer.KeyComparer);
 
-					foreach (KeyValue zpos in ((KeyValues)targetHeader[index].Value).Where((kv) => kv.Key.Equals("zpos", StringComparison.OrdinalIgnoreCase)))
+					foreach (KeyValue zpos in targetHeader[index].Value.KeyValues()!.Where((kv) => kv.Key.Equals("zpos", StringComparison.OrdinalIgnoreCase)))
 					{
 						if (zposIndices.TryGetValue(zpos, out int zposIndex))
 						{
@@ -265,7 +265,7 @@ public class HUD(string folderPath)
 						sourceEntry[zposIndex] = null;
 					}
 
-					List<KeyValue> entryResult = sourceEntry.OfType<KeyValue>().ToList();
+					KeyValues entryResult = new KeyValues(sourceEntry.OfType<KeyValue>().ToList());
 
 					targetHeader[index] = new KeyValue
 					{
@@ -277,14 +277,14 @@ public class HUD(string folderPath)
 					// Copy HUD layout entries that the current entry is pinned to
 					IEnumerable<string> pin_to_siblings = entryResult
 						.Where((kv) => kv.Key.Equals("pin_to_sibling", StringComparison.OrdinalIgnoreCase))
-						.Select(kv => kv.Value)
+						.Select(kv => kv.Value.String())
 						.OfType<string>();
 
 					int pinIndex = index + 1;
 
 					foreach (string pin_to_sibling in pin_to_siblings)
 					{
-						foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> pinEntry in sourceHUDLayout[pin_to_sibling])
+						foreach (KeyValuePair<KeyValue, KeyValues> pinEntry in sourceHUDLayout[pin_to_sibling])
 						{
 							KeyValue pinElement = new()
 							{
@@ -421,7 +421,7 @@ public class HUD(string folderPath)
 			.ReadKeyValues(source, "scripts\\hudanimations_manifest.txt")
 			.Header("hudanimations_manifest")
 			.Where((keyValue) => keyValue.Key.Equals("file", StringComparison.OrdinalIgnoreCase))
-			.Select((keyValue) => keyValue.Value)
+			.Select((keyValue) => keyValue.Value.String())
 			.OfType<string>()
 			.Select((file) => App.PathSeparatorRegex().Replace(file, "\\"))
 			.ToArray();
@@ -435,65 +435,62 @@ public class HUD(string folderPath)
 			HUDAnimationsFile? animationsFile = reader.TryReadHUDAnimations(source, filePath);
 			if (animationsFile == null) continue;
 
-			void AddEventDependencies(KeyValue eventKeyValue)
+			void AddEventDependencies(HUDAnimationsEvent hudAnimationsEvent)
 			{
-				if (targetMergeHUDAnimations.Contains(eventKeyValue))
+				if (targetMergeHUDAnimations.Contains(hudAnimationsEvent))
 				{
 					return;
 				}
 
-				int index = targetMergeHUDAnimations.FindIndex((e) => KeyValueComparer.KeyComparer.Equals(e, eventKeyValue));
+				int index = targetMergeHUDAnimations.FindIndex((e) => e.Key.Equals(hudAnimationsEvent.Key, StringComparison.OrdinalIgnoreCase) && StringComparer.OrdinalIgnoreCase.Equals(e.Conditional, hudAnimationsEvent.Conditional));
 				if (index != -1)
 				{
-					targetMergeHUDAnimations[index] = eventKeyValue;
+					targetMergeHUDAnimations[index] = hudAnimationsEvent;
 				}
 				else
 				{
-					targetMergeHUDAnimations.Add(eventKeyValue);
+					targetMergeHUDAnimations.Add(hudAnimationsEvent);
 				}
 
-				if (eventKeyValue.Value is List<HUDAnimationBase> statements)
+				void Add(string eventName)
 				{
-					void Add(string eventName)
+					foreach (HUDAnimationsEvent hudAnimationsEvent in animationsFile.Where((eventKeyValue) => eventKeyValue.Key.Equals(eventName, StringComparison.OrdinalIgnoreCase)))
 					{
-						foreach (KeyValue kv in animationsFile.Where((eventKeyValue) => eventKeyValue.Key.Equals(eventName, StringComparison.OrdinalIgnoreCase)))
-						{
-							AddEventDependencies(kv);
-						}
+						AddEventDependencies(hudAnimationsEvent);
 					}
+				}
 
-					foreach (HUDAnimationBase statement in statements)
+				foreach (HUDAnimationBase statement in hudAnimationsEvent.Animations)
+				{
+					switch (statement)
 					{
-						switch (statement)
-						{
-							case Animate animate when animate.Property.Contains("color", StringComparison.OrdinalIgnoreCase):
-								dependencies.ClientScheme.Colours.Add(animate.Property);
-								break;
-							case RunEvent runEvent:
-								Add(runEvent.Event);
-								break;
-							case StopEvent runEvent:
-								Add(runEvent.Event);
-								break;
-							case RunEventChild runEvent:
-								Add(runEvent.Event);
-								break;
-							case SetFont setFont:
-								dependencies.ClientScheme.Fonts.Add(setFont.Font);
-								break;
-							case PlaySound playSound:
-								dependencies.Audio.Add($"sound\\{playSound.Sound}");
-								break;
-						}
+						case Animate animate when animate.Property.Contains("color", StringComparison.OrdinalIgnoreCase):
+							dependencies.ClientScheme.Colours.Add(animate.Property);
+							break;
+						case RunEvent runEvent:
+							Add(runEvent.Event);
+							break;
+						case StopEvent runEvent:
+							Add(runEvent.Event);
+							break;
+						case RunEventChild runEvent:
+							Add(runEvent.Event);
+							break;
+						case SetFont setFont:
+							dependencies.ClientScheme.Fonts.Add(setFont.Font);
+							break;
+						case PlaySound playSound:
+							dependencies.Audio.Add($"sound\\{playSound.Sound}");
+							break;
 					}
 				}
 			}
 
-			foreach (KeyValue eventKeyValue in animationsFile)
+			foreach (HUDAnimationsEvent hudAnimationsEvent in animationsFile)
 			{
-				if (dependencies.Events.Contains(eventKeyValue.Key))
+				if (dependencies.Events.Contains(hudAnimationsEvent.Key))
 				{
-					AddEventDependencies(eventKeyValue);
+					AddEventDependencies(hudAnimationsEvent);
 				}
 			}
 		}
@@ -559,15 +556,15 @@ public class HUD(string folderPath)
 		{
 			HashSet<string> borderReferences = new(StringComparer.OrdinalIgnoreCase);
 
-			IEnumerable<KeyValuePair<KeyValue, dynamic>> borders = sourceClientScheme.GetBorder(borderName);
+			IEnumerable<KeyValuePair<KeyValue, StringOrKeyValues>> borders = sourceClientScheme.GetBorder(borderName);
 			targetMergeClientScheme.SetBorder(borders.ToList());
 
-			foreach (KeyValuePair<KeyValue, dynamic> border in borders)
+			foreach (KeyValuePair<KeyValue, StringOrKeyValues> border in borders)
 			{
 				switch (border.Value)
 				{
-					case IEnumerable<KeyValue> borderValue:
-						string? borderType = borderValue.FirstOrDefault((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "bordertype")).Value is string str
+					case KeyValues borderValues:
+						string? borderType = borderValues.FirstOrDefault((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "bordertype")).Value is string str
 							? str.ToLower()
 							: null;
 
@@ -575,7 +572,7 @@ public class HUD(string folderPath)
 						{
 							case "image":
 							case "scalable_image":
-								foreach (KeyValue kv in borderValue)
+								foreach (KeyValue kv in borderValues)
 								{
 									if (kv.Key.Contains("image", StringComparison.OrdinalIgnoreCase) && kv.Value is string image)
 									{
@@ -591,10 +588,15 @@ public class HUD(string folderPath)
 							default:
 								foreach (string side in sides)
 								{
-									HashSet<KeyValue>? sideKeyValues = borderValue.FirstOrDefault((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, side)).Value is HashSet<KeyValue> keyValues ? keyValues : null;
-									foreach (KeyValue index in sideKeyValues ?? [])
+									KeyValue sideKeyValue = borderValues.FirstOrDefault((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, side));
+									if (sideKeyValue.Key == null)
 									{
-										if (index.Value is HashSet<KeyValue> value)
+										continue;
+									}
+
+									foreach (KeyValue index in sideKeyValue.Value.KeyValues() ?? [])
+									{
+										if (index.Value is KeyValues value)
 										{
 											foreach (KeyValue kv in value)
 											{
@@ -639,7 +641,7 @@ public class HUD(string folderPath)
 
 		foreach (string fontName in dependencies.ClientScheme.Fonts)
 		{
-			IEnumerable<KeyValuePair<KeyValue, HashSet<KeyValue>>> fonts = sourceClientScheme.GetFont(fontName);
+			IEnumerable<KeyValuePair<KeyValue, KeyValues>> fonts = sourceClientScheme.GetFont(fontName);
 			targetMergeClientScheme.SetFont(fonts.ToList());
 
 			fontNames.UnionWith(
@@ -674,11 +676,11 @@ public class HUD(string folderPath)
 				*/
 				fonts
 					.SelectMany((kvp) => kvp.Value)
-					.Select((kv) => kv.Value)
-					.OfType<IEnumerable<KeyValue>>()
+					.Select((kv) => kv.Value.KeyValues())
+					.OfType<KeyValues>()
 					.SelectMany((kv) => kv)
 					.Where(kv => kv.Key.Equals("name", StringComparison.OrdinalIgnoreCase))
-					.Select((kv) => kv.Value)
+					.Select((kv) => kv.Value.String())
 					.OfType<string>()
 			);
 		}
@@ -722,7 +724,7 @@ public class HUD(string folderPath)
 				*/
 				KeyValues keyValues => keyValues
 					.Where((kv) => kv.Key.Equals("name", StringComparison.OrdinalIgnoreCase))
-					.Select((kv) => kv.Value)
+					.Select((kv) => kv.Value.String())
 					.OfType<string>()
 					.ToList(),
 				string str => [str],
@@ -744,7 +746,7 @@ public class HUD(string folderPath)
 				{
 					KeyValues keyValues => keyValues
 						.Where((kv) => kv.Key.Equals("font", StringComparison.OrdinalIgnoreCase))
-						.Select((kv) => kv.Value)
+						.Select((kv) => kv.Value.String())
 						.OfType<string>(),
 					string str => [str],
 					_ => throw new UnreachableException()
@@ -826,8 +828,8 @@ public class HUD(string folderPath)
 			KeyValues result;
 			switch (keyValues.FirstOrDefault((kv) => kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
 			{
-				case { Value: KeyValues } keyValue:
-					result = keyValue.Value;
+				case { Value: KeyValues kvs } keyValue:
+					result = kvs;
 					break;
 				case { Value: string } keyValue:
 					result = [];
@@ -858,13 +860,13 @@ public class HUD(string folderPath)
 
 		foreach (string fontName in dependencies.SourceScheme.Fonts)
 		{
-			IEnumerable<KeyValuePair<KeyValue, HashSet<KeyValue>>> fonts = sourceSourceScheme.GetFont(fontName);
+			IEnumerable<KeyValuePair<KeyValue, KeyValues>> fonts = sourceSourceScheme.GetFont(fontName);
 
 			List<KeyValue> targetFonts = targetSourceSchemeFonts
 				.Where((font) => font.Key.Equals(fontName, StringComparison.OrdinalIgnoreCase))
 				.ToList();
 
-			foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> font in sourceSourceScheme.GetFont(fontName))
+			foreach (KeyValuePair<KeyValue, KeyValues> font in sourceSourceScheme.GetFont(fontName))
 			{
 				KeyValue targetFont = targetFonts.FirstOrDefault((keyValue) => KeyValueComparer.KeyComparer.Equals(keyValue, font.Key));
 
@@ -895,11 +897,11 @@ public class HUD(string folderPath)
 				fontNames.UnionWith(
 					fonts
 						.SelectMany((kvp) => kvp.Value)
-						.Select((kv) => kv.Value)
-						.OfType<IEnumerable<KeyValue>>()
+						.Select((kv) => kv.Value.KeyValues())
+						.OfType<KeyValues>()
 						.SelectMany((kv) => kv)
 						.Where(kv => kv.Key.Equals("name", StringComparison.OrdinalIgnoreCase))
-						.Select((kv) => kv.Value)
+						.Select((kv) => kv.Value.String())
 						.OfType<string>()
 				);
 			}
@@ -924,7 +926,7 @@ public class HUD(string folderPath)
 			{
 				KeyValues keyValues => keyValues
 					.Where((kv) => kv.Key.Equals("name", StringComparison.OrdinalIgnoreCase))
-					.Select((kv) => kv.Value)
+					.Select((kv) => kv.Value.String())
 					.OfType<string>()
 					.ToList(),
 				string str => [str],
@@ -945,7 +947,7 @@ public class HUD(string folderPath)
 				{
 					KeyValues keyValues => keyValues
 						.Where((kv) => kv.Key.Equals("font", StringComparison.OrdinalIgnoreCase))
-						.Select((kv) => kv.Value)
+						.Select((kv) => kv.Value.String())
 						.OfType<string>(),
 					string str => [str],
 					_ => throw new UnreachableException()
@@ -991,7 +993,7 @@ public class HUD(string folderPath)
 
 				IEnumerable<KeyValues> fontsLists = header
 					.Where((kv) => kv.Key.Equals("Fonts", StringComparison.OrdinalIgnoreCase))
-					.Select((kv) => kv.Value)
+					.Select((kv) => kv.Value.KeyValues())
 					.OfType<KeyValues>();
 
 				foreach (KeyValues fontsList in fontsLists)
@@ -1070,8 +1072,8 @@ public class HUD(string folderPath)
 
 			switch (languageFileHeader.FirstOrDefault((kv) => kv.Key.Equals("Tokens", StringComparison.OrdinalIgnoreCase)))
 			{
-				case { Value: KeyValues } keyValue:
-					languageTokens = keyValue.Value;
+				case { Value: KeyValues kvs } keyValue:
+					languageTokens = kvs;
 					break;
 				case { Value: string } keyValue:
 					languageTokens = [];
@@ -1192,7 +1194,7 @@ public class HUD(string folderPath)
 				vmt
 					.Header()
 					.Where((kv) => kv.Key.Equals("$baseTexture", StringComparison.OrdinalIgnoreCase) || kv.Key.Equals("$detail", StringComparison.OrdinalIgnoreCase))
-					.Select((kv) => kv.Value)
+					.Select((kv) => kv.Value.String())
 					.OfType<string>()
 					.Select((value) => $"materials\\{value}{(value.EndsWith(".vtf") ? "" : ".vtf")}")
 			);

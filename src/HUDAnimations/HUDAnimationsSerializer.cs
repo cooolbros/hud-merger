@@ -41,7 +41,7 @@ public static class HUDAnimationsSerializer
 			}
 		}
 
-		static KeyValue ReadEvent(VDFTokeniser tokeniser)
+		static HUDAnimationsEvent ReadEvent(VDFTokeniser tokeniser)
 		{
 			string eventName = tokeniser.Read() switch
 			{
@@ -89,11 +89,11 @@ public static class HUDAnimationsSerializer
 						animations.Add(ReadAnimation(tokeniser, Command));
 						break;
 					case CloseBrace:
-						return new KeyValue
+						return new HUDAnimationsEvent
 						{
 							Key = eventName,
-							Value = animations,
-							Conditional = conditional
+							Conditional = conditional,
+							Animations = animations,
 						};
 					case null:
 						throw new VDFSyntaxException(
@@ -323,21 +323,14 @@ public static class HUDAnimationsSerializer
 
 		string str = "";
 
-		foreach (KeyValue keyValue in hudAnimations)
+		foreach (HUDAnimationsEvent hudAnimationsEvent in hudAnimations)
 		{
-			str += $"event {keyValue.Key}" + (keyValue.Conditional != null ? $" {keyValue.Conditional}" : "") + newLine;
+			str += $"event {hudAnimationsEvent.Key}" + (hudAnimationsEvent.Conditional != null ? $" {hudAnimationsEvent.Conditional}" : "") + newLine;
 			str += $"{{" + newLine;
 
-			switch (keyValue.Value)
+			foreach (HUDAnimationBase animation in hudAnimationsEvent.Animations)
 			{
-				case List<HUDAnimationBase> animations:
-					foreach (HUDAnimationBase animation in animations)
-					{
-						str += $"{tab}{animation}{newLine}";
-					}
-					break;
-				default:
-					throw new NotSupportedException();
+				str += $"{tab}{animation}{newLine}";
 			}
 
 			str += $"}}" + newLine;

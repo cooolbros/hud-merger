@@ -11,7 +11,7 @@ namespace HUDMerger.Core.Models;
 
 public class HUDLayout
 {
-	private readonly Dictionary<KeyValue, HashSet<KeyValue>> Entries = new(KeyValueComparer.KeyComparer);
+	private readonly Dictionary<KeyValue, KeyValues> Entries = new(KeyValueComparer.KeyComparer);
 
 	public HUDLayout()
 	{
@@ -19,27 +19,27 @@ public class HUDLayout
 
 	public HUDLayout(IHUDFileReaderService reader, HUD hud, string path)
 	{
-		static Dictionary<KeyValue, HashSet<KeyValue>>? ReadBaseFile(IHUDFileReaderService reader, HUD hud, string relativePath)
+		static Dictionary<KeyValue, KeyValues>? ReadBaseFile(IHUDFileReaderService reader, HUD hud, string relativePath)
 		{
 			KeyValues? keyValues = reader.TryReadKeyValues(hud, relativePath);
 			if (keyValues == null) return null;
 
-			Dictionary<KeyValue, HashSet<KeyValue>> entries = new(KeyValueComparer.KeyComparer);
+			Dictionary<KeyValue, KeyValues> entries = new(KeyValueComparer.KeyComparer);
 
 			foreach (KeyValue entry in keyValues.Header())
 			{
 				if (entry.Value is KeyValues values)
 				{
-					entries.TryAdd(entry, new(KeyValueComparer.KeyComparer));
+					entries.TryAdd(entry, new KeyValues());
 					entries[entry].UnionWithRecursive(values);
 				}
 			}
 
 			foreach (string baseFile in keyValues.BaseFiles())
 			{
-				foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> entry in ReadBaseFile(reader, hud, Path.GetRelativePath(".", Path.Join(Path.GetDirectoryName(relativePath), baseFile))) ?? [])
+				foreach (KeyValuePair<KeyValue, KeyValues> entry in ReadBaseFile(reader, hud, Path.GetRelativePath(".", Path.Join(Path.GetDirectoryName(relativePath), baseFile))) ?? [])
 				{
-					entries.TryAdd(entry.Key, new(KeyValueComparer.KeyComparer));
+					entries.TryAdd(entry.Key, new KeyValues());
 					entries[entry.Key].UnionWithRecursive(entry.Value);
 				}
 			}
@@ -78,22 +78,22 @@ public class HUDLayout
 		}
 
 		Entries = entries.ToDictionary(
-			(kv) => kv.Key,
-			(kv) => kv.Value.ToHashSetRecursive(),
+			(kvp) => kvp.Key,
+			(kvp) => kvp.Value.DedupeRecursive(),
 			KeyValueComparer.KeyComparer
 		);
 
 		foreach (string baseFile in keyValues.BaseFiles())
 		{
-			foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> entry in ReadBaseFile(reader, hud, Path.GetRelativePath(".", Path.Join(Path.GetDirectoryName(path), baseFile))) ?? [])
+			foreach (KeyValuePair<KeyValue, KeyValues> entry in ReadBaseFile(reader, hud, Path.GetRelativePath(".", Path.Join(Path.GetDirectoryName(path), baseFile))) ?? [])
 			{
-				Entries.TryAdd(entry.Key, new(KeyValueComparer.KeyComparer));
+				Entries.TryAdd(entry.Key, new KeyValues());
 				Entries[entry.Key].UnionWithRecursive(entry.Value);
 			}
 		}
 	}
 
-	public Dictionary<KeyValue, HashSet<KeyValue>> this[string index] => Entries
+	public Dictionary<KeyValue, KeyValues> this[string index] => Entries
 		.Where((entry) => StringComparer.OrdinalIgnoreCase.Equals(entry.Key.Key, index))
 		.ToDictionary();
 }

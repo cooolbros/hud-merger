@@ -12,16 +12,16 @@ namespace HUDMerger.Core.Models.Scheme;
 public abstract class SchemeBase : IScheme
 {
 	private readonly Dictionary<KeyValue, string?> Colours = new(KeyValueComparer.KeyComparer);
-	private readonly Dictionary<KeyValue, dynamic> Borders = new(KeyValueComparer.KeyComparer);
-	private readonly Dictionary<KeyValue, HashSet<KeyValue>?> Fonts = new(KeyValueComparer.KeyComparer);
+	private readonly Dictionary<KeyValue, StringOrKeyValues> Borders = new(KeyValueComparer.KeyComparer);
+	private readonly Dictionary<KeyValue, KeyValues?> Fonts = new(KeyValueComparer.KeyComparer);
 
-	public HashSet<KeyValue> CustomFontFiles { get; } = [];
+	public List<KeyValue> CustomFontFiles { get; } = [];
 
 	private record class SchemeFile
 	{
 		public readonly Dictionary<KeyValue, string?> Colours = new(KeyValueComparer.KeyComparer);
-		public readonly Dictionary<KeyValue, dynamic> Borders = new(KeyValueComparer.KeyComparer);
-		public readonly Dictionary<KeyValue, HashSet<KeyValue>?> Fonts = new(KeyValueComparer.KeyComparer);
+		public readonly Dictionary<KeyValue, StringOrKeyValues> Borders = new(KeyValueComparer.KeyComparer);
+		public readonly Dictionary<KeyValue, KeyValues?> Fonts = new(KeyValueComparer.KeyComparer);
 		public readonly List<KeyValue> CustomFontFiles = [];
 	}
 
@@ -45,21 +45,25 @@ public abstract class SchemeBase : IScheme
 			SchemeFile scheme = new();
 
 			IEnumerable<KeyValue> colours = header
-				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Colors") && kv.Value is KeyValues)
-				.SelectMany((kv) => (KeyValues)kv.Value);
+				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Colors"))
+				.Select((kv) => kv.Value.KeyValues())
+				.OfType<KeyValues>()
+				.SelectMany((kvs) => kvs);
 			foreach (KeyValue colour in colours)
 			{
 				scheme.Colours.TryAdd(colour, colour.Value is string value ? value : null);
 			}
 
 			IEnumerable<KeyValue> borders = header
-				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Borders") && kv.Value is KeyValues)
-				.SelectMany((kv) => (KeyValues)kv.Value);
+				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Borders"))
+				.Select((kv) => kv.Value.KeyValues())
+				.OfType<KeyValues>()
+				.SelectMany((kvs) => kvs);
 			foreach (KeyValue border in borders)
 			{
-				if (scheme.Borders.TryGetValue(border, out dynamic? value))
+				if (scheme.Borders.TryGetValue(border, out StringOrKeyValues value))
 				{
-					if (value is HashSet<KeyValue> existingBorder && border.Value is KeyValues borderValues)
+					if (value is KeyValues existingBorder && border.Value is KeyValues borderValues)
 					{
 						existingBorder.UnionWithRecursive(borderValues);
 					}
@@ -69,20 +73,21 @@ public abstract class SchemeBase : IScheme
 					scheme.Borders[border] = border.Value switch
 					{
 						string borderReference => borderReference,
-						KeyValues borderValues => borderValues.ToHashSetRecursive(),
-						_ => throw new NotSupportedException()
+						KeyValues borderValues => borderValues.DedupeRecursive(),
 					};
 				}
 			}
 
 			IEnumerable<KeyValue> fonts = header
-				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Fonts") && kv.Value is KeyValues)
-				.SelectMany((kv) => (KeyValues)kv.Value);
+				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "Fonts"))
+				.Select((kv) => kv.Value.KeyValues())
+				.OfType<KeyValues>()
+				.SelectMany((kvs) => kvs);
 			foreach (KeyValue font in fonts)
 			{
-				if (scheme.Fonts.TryGetValue(font, out HashSet<KeyValue>? value))
+				if (scheme.Fonts.TryGetValue(font, out KeyValues? value))
 				{
-					if (value is HashSet<KeyValue> existingFont && font.Value is KeyValues fontValues)
+					if (value is KeyValues existingFont && font.Value is KeyValues fontValues)
 					{
 						existingFont.UnionWithRecursive(fontValues);
 					}
@@ -91,16 +96,17 @@ public abstract class SchemeBase : IScheme
 				{
 					scheme.Fonts[font] = font.Value switch
 					{
-						KeyValues values => values.ToHashSetRecursive(),
+						KeyValues values => values.DedupeRecursive(),
 						string => null,
-						_ => throw new NotSupportedException(),
 					};
 				}
 			}
 
 			IEnumerable<KeyValue> customFontFiles = header
-				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "CustomFontFiles") && kv.Value is KeyValues)
-				.SelectMany((kv) => (KeyValues)kv.Value);
+				.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "CustomFontFiles"))
+				.Select((kv) => kv.Value.KeyValues())
+				.OfType<KeyValues>()
+				.SelectMany((kvs) => kvs);
 			foreach (KeyValue customFontFile in customFontFiles)
 			{
 				scheme.CustomFontFiles.Add(customFontFile);
@@ -116,11 +122,11 @@ public abstract class SchemeBase : IScheme
 					scheme.Colours.TryAdd(colour.Key, colour.Value);
 				}
 
-				foreach (KeyValuePair<KeyValue, dynamic> border in baseScheme.Borders)
+				foreach (KeyValuePair<KeyValue, StringOrKeyValues> border in baseScheme.Borders)
 				{
-					if (scheme.Borders.TryGetValue(border.Key, out dynamic? value))
+					if (scheme.Borders.TryGetValue(border.Key, out StringOrKeyValues value))
 					{
-						if (value is HashSet<KeyValue> existingBorder && border.Value is IEnumerable<KeyValue> borderValues)
+						if (value is KeyValues existingBorder && border.Value is KeyValues borderValues)
 						{
 							existingBorder.UnionWithRecursive(borderValues);
 						}
@@ -131,11 +137,11 @@ public abstract class SchemeBase : IScheme
 					}
 				}
 
-				foreach (KeyValuePair<KeyValue, HashSet<KeyValue>?> font in baseScheme.Fonts)
+				foreach (KeyValuePair<KeyValue, KeyValues?> font in baseScheme.Fonts)
 				{
-					if (scheme.Fonts.TryGetValue(font.Key, out HashSet<KeyValue>? value))
+					if (scheme.Fonts.TryGetValue(font.Key, out KeyValues? value))
 					{
-						if (value is HashSet<KeyValue> existingFont && font.Value is IEnumerable<KeyValue> fontValues)
+						if (value is KeyValues existingFont && font.Value is KeyValues fontValues)
 						{
 							existingFont.UnionWithRecursive(fontValues);
 						}
@@ -162,7 +168,14 @@ public abstract class SchemeBase : IScheme
 
 		foreach (KeyValue colour in GetValueOrDefault(header, "Colors"))
 		{
-			Colours.TryAdd(colour, colour.Value is string value ? value : null);
+			Colours.TryAdd(
+				colour,
+				colour.Value switch
+				{
+					string fontValue => fontValue,
+					KeyValues => null,
+				}
+			);
 		}
 
 		foreach (KeyValue border in GetValueOrDefault(header, "Borders"))
@@ -172,15 +185,21 @@ public abstract class SchemeBase : IScheme
 				border.Value switch
 				{
 					string borderReference => borderReference,
-					KeyValues borderValues => borderValues.ToHashSetRecursive(),
-					_ => throw new NotSupportedException(),
+					KeyValues borderValues => borderValues.DedupeRecursive(),
 				}
 			);
 		}
 
 		foreach (KeyValue font in GetValueOrDefault(header, "Fonts"))
 		{
-			Fonts.TryAdd(font, font.Value is KeyValues value ? value.ToHashSetRecursive() : null);
+			Fonts.TryAdd(
+				font,
+				font.Value switch
+				{
+					KeyValues fontValues => fontValues.DedupeRecursive(),
+					string => null,
+				}
+			);
 		}
 
 		foreach (KeyValue customFontFile in GetValueOrDefault(header, "CustomFontFiles"))
@@ -198,11 +217,11 @@ public abstract class SchemeBase : IScheme
 				Colours.TryAdd(colour.Key, colour.Value);
 			}
 
-			foreach (KeyValuePair<KeyValue, dynamic> border in baseScheme.Borders)
+			foreach (KeyValuePair<KeyValue, StringOrKeyValues> border in baseScheme.Borders)
 			{
-				if (Borders.TryGetValue(border.Key, out dynamic? value))
+				if (Borders.TryGetValue(border.Key, out StringOrKeyValues value))
 				{
-					if (value is HashSet<KeyValue> existingBorder && border.Value is IEnumerable<KeyValue> baseBorder)
+					if (value is KeyValues existingBorder && border.Value is KeyValues baseBorder)
 					{
 						existingBorder.UnionWithRecursive(baseBorder);
 					}
@@ -213,11 +232,11 @@ public abstract class SchemeBase : IScheme
 				}
 			}
 
-			foreach (KeyValuePair<KeyValue, HashSet<KeyValue>?> font in baseScheme.Fonts)
+			foreach (KeyValuePair<KeyValue, KeyValues?> font in baseScheme.Fonts)
 			{
-				if (Fonts.TryGetValue(font.Key, out HashSet<KeyValue>? value))
+				if (Fonts.TryGetValue(font.Key, out KeyValues? value))
 				{
-					if (value is HashSet<KeyValue> existingFont && font.Value is HashSet<KeyValue> baseFont)
+					if (value is KeyValues existingFont && font.Value is KeyValues baseFont)
 					{
 						existingFont.UnionWithRecursive(baseFont);
 					}
@@ -251,21 +270,21 @@ public abstract class SchemeBase : IScheme
 		}
 	}
 
-	public IEnumerable<KeyValuePair<KeyValue, dynamic>> GetBorder(string borderName)
+	public IEnumerable<KeyValuePair<KeyValue, StringOrKeyValues>> GetBorder(string borderName)
 	{
 		return Borders
 			.Where((border) => border.Key.Key.Equals(borderName, StringComparison.OrdinalIgnoreCase));
 	}
 
-	public void SetBorder(IEnumerable<KeyValuePair<KeyValue, dynamic>> borderValue)
+	public void SetBorder(IEnumerable<KeyValuePair<KeyValue, StringOrKeyValues>> borderValue)
 	{
-		foreach (KeyValuePair<KeyValue, dynamic> border in borderValue)
+		foreach (KeyValuePair<KeyValue, StringOrKeyValues> border in borderValue)
 		{
 			Borders[border.Key] = border.Value;
 		}
 	}
 
-	public IEnumerable<KeyValuePair<KeyValue, HashSet<KeyValue>>> GetFont(string fontName)
+	public IEnumerable<KeyValuePair<KeyValue, KeyValues>> GetFont(string fontName)
 	{
 #pragma warning disable CS8619
 		return Fonts
@@ -273,9 +292,9 @@ public abstract class SchemeBase : IScheme
 #pragma warning restore CS8619
 	}
 
-	public void SetFont(IEnumerable<KeyValuePair<KeyValue, HashSet<KeyValue>>> fontValue)
+	public void SetFont(IEnumerable<KeyValuePair<KeyValue, KeyValues>> fontValue)
 	{
-		foreach (KeyValuePair<KeyValue, HashSet<KeyValue>> font in fontValue)
+		foreach (KeyValuePair<KeyValue, KeyValues> font in fontValue)
 		{
 			Fonts[font.Key] = font.Value;
 		}
@@ -283,12 +302,13 @@ public abstract class SchemeBase : IScheme
 
 	public KeyValues ToKeyValues()
 	{
-		static KeyValues ConvertSchemeToKeyValues<T>(Dictionary<KeyValue, T> dictionary)
+		static KeyValues ConvertSchemeToKeyValues<T>(Dictionary<KeyValue, T?> dictionary, Func<T, StringOrKeyValues> f)
 		{
 			return new(
 				dictionary
 					.Where((kv) => kv.Value is not null)
-					.Select((kv) => new KeyValue { Key = kv.Key.Key, Value = kv.Value!, Conditional = kv.Key.Conditional })
+					.Select((kv) => new KeyValue { Key = kv.Key.Key, Value = f(kv.Value!), Conditional = kv.Key.Conditional })
+					.ToList()
 			);
 		}
 
@@ -299,7 +319,7 @@ public abstract class SchemeBase : IScheme
 			keyValues.Add(new KeyValue
 			{
 				Key = "Colors",
-				Value = ConvertSchemeToKeyValues(Colours),
+				Value = ConvertSchemeToKeyValues(Colours, (colour) => colour),
 				Conditional = null
 			});
 		}
@@ -309,7 +329,7 @@ public abstract class SchemeBase : IScheme
 			keyValues.Add(new KeyValue
 			{
 				Key = "Borders",
-				Value = ConvertSchemeToKeyValues(Borders),
+				Value = ConvertSchemeToKeyValues(Borders, (border) => border),
 				Conditional = null
 			});
 		}
@@ -319,14 +339,14 @@ public abstract class SchemeBase : IScheme
 			keyValues.Add(new KeyValue
 			{
 				Key = "Fonts",
-				Value = ConvertSchemeToKeyValues(Fonts),
+				Value = ConvertSchemeToKeyValues(Fonts, (font) => font),
 				Conditional = null
 			});
 		}
 
 		if (CustomFontFiles.Count != 0)
 		{
-			List<KeyValue> customFontFilesList = [.. CustomFontFiles];
+			List<KeyValue> customFontFilesList = CustomFontFiles.ToList();
 			customFontFilesList.Sort((a, b) =>
 			{
 				if (int.TryParse(a.Key, out int first) && int.TryParse(b.Key, out int second))
@@ -342,7 +362,7 @@ public abstract class SchemeBase : IScheme
 			keyValues.Add(new KeyValue
 			{
 				Key = "CustomFontFiles",
-				Value = customFontFilesList,
+				Value = new KeyValues(customFontFilesList),
 				Conditional = null
 			});
 		}

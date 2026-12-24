@@ -103,28 +103,23 @@ public static class VDFSerializer
 		return ReadKeyValues(tokeniser, false);
 	}
 
-	public static string Serialize(IEnumerable<KeyValue> keyValues, int level = 0)
+	public static string Serialize(KeyValues keyValues, int level = 0)
 	{
 		string str = "";
 
 		foreach (KeyValue keyValue in keyValues)
 		{
-			if (keyValue.Value is IEnumerable<KeyValue> kvs)
+			switch (keyValue.Value)
 			{
-				str += $"{new string('\t', level)}\"{keyValue.Key}\"{(keyValue.Conditional != null ? $" {keyValue.Conditional}" : "")}\r\n";
-				str += $"{new string('\t', level)}{{\r\n";
-				str += $"{Serialize(kvs, level + 1)}{new string('\t', level)}}}\r\n";
+				case KeyValues kvs:
+					str += $"{new string('\t', level)}\"{keyValue.Key}\"{(keyValue.Conditional != null ? $" {keyValue.Conditional}" : "")}\r\n";
+					str += $"{new string('\t', level)}{{\r\n";
+					str += $"{Serialize(kvs, level + 1)}{new string('\t', level)}}}\r\n";
+					break;
+				case string value:
+					str += $"{new string('\t', level)}\"{keyValue.Key}\"\t\"{value}\"{(keyValue.Conditional != null ? $" {keyValue.Conditional}" : "")}\r\n";
+					break;
 			}
-			else if (keyValue.Value is string value)
-			{
-				str += $"{new string('\t', level)}\"{keyValue.Key}\"\t\"{value}\"{(keyValue.Conditional != null ? $" {keyValue.Conditional}" : "")}\r\n";
-			}
-#if DEBUG
-			else
-			{
-				throw new ArgumentException("keyValue.Value");
-			}
-#endif
 		}
 
 		return str;

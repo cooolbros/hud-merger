@@ -49,9 +49,10 @@ public class SettingsService : ISettingsService
 							.First((keyValue) =>
 								keyValue.Value is KeyValues indexValues && indexValues.Any((kv) => kv.Key.Equals("apps") && kv.Value is KeyValues appsKeyValues && appsKeyValues.Any((kv) => kv.Key == "440"))
 							)
-							.Value;
+							.Value
+							.KeyValues()!;
 
-						string libraryFolderPath = libraryFolder.First((kv) => kv.Key.Equals("path", StringComparison.OrdinalIgnoreCase) && kv.Value is string str).Value;
+						string libraryFolderPath = libraryFolder.First((kv) => kv.Key.Equals("path", StringComparison.OrdinalIgnoreCase) && kv.Value is string str).Value.String()!;
 
 						string libraryFolderTeamFortress2Path = $"{libraryFolderPath.Replace("\\\\", "\\")}\\steamapps\\common\\Team Fortress 2";
 						if (Directory.Exists(libraryFolderTeamFortress2Path))
@@ -74,11 +75,13 @@ public class SettingsService : ISettingsService
 							.Deserialize(File.ReadAllText(Path.Join(installPath, "steamapps\\appmanifest_440.acf")))
 							.Header("AppState")
 							.First((kv) => kv.Key.Equals("UserConfig", StringComparison.OrdinalIgnoreCase) && kv.Value is KeyValues)
-							.Value;
+							.Value
+							.KeyValues()!;
 
 						string userConfigLanguage = userConfig
 							.First((kv) => kv.Key.Equals("language", StringComparison.OrdinalIgnoreCase) && kv.Value is string)
-							.Value;
+							.Value
+							.String()!;
 
 						language = userConfigLanguage;
 					}

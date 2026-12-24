@@ -12,7 +12,7 @@ public static class KeyValuesExtensions
 	{
 		return source
 			.Where((kv) => StringComparer.OrdinalIgnoreCase.Equals(kv.Key, "#base"))
-			.Select((kv) => kv.Value)
+			.Select((kv) => kv.Value.String())
 			.OfType<string>()
 			.Select((value) => App.PathSeparatorRegex().Replace(value, "\\"));
 	}
@@ -39,9 +39,9 @@ public static class KeyValuesExtensions
 				return keyValues;
 			case null when name is not null:
 				// If the default header name is provided, create the header and append it to the root node
-				KeyValue header = new() { Key = name, Value = new KeyValues(), Conditional = null };
-				source.Add(header);
-				return header.Value;
+				KeyValues value = [];
+				source.Add(new KeyValue { Key = name, Value = value, Conditional = null });
+				return value;
 			default:
 				// Entry file only contains #base files or is empty
 				// If name is not provided the value cannot be set in the root
@@ -61,20 +61,51 @@ public static class KeyValuesExtensions
 		}
 	}
 
-	public static HashSet<KeyValue> ToHashSetRecursive(this KeyValues source)
+	public static KeyValues DedupeRecursive(this KeyValues source)
 	{
-		return source
-			.Select((kv) => new KeyValue
-			{
-				Key = kv.Key,
-				Value = kv.Value switch
+		return new KeyValues(
+			source
+				.Where((keyValue, index) => source.FindIndex((kv) => KeyValueComparer.KeyComparer.Equals(kv, keyValue)) == index)
+				.Select((keyValue) => new KeyValue
 				{
-					string str => str,
-					KeyValues keyValues => keyValues.ToHashSetRecursive(),
-					_ => throw new NotSupportedException()
-				},
-				Conditional = kv.Conditional
-			})
-			.ToHashSet(KeyValueComparer.KeyComparer);
+					Key = keyValue.Key,
+					Value = keyValue.Value switch
+					{
+						string value => value,
+						KeyValues keyValues => DedupeRecursive(keyValues),
+					},
+					Conditional = keyValue.Conditional,
+				})
+				.ToList()
+		);
+	}
+
+	public static void UnionWithRecursive(this KeyValues source, KeyValues other)
+	{
+		foreach (KeyValue keyValue in other)
+		{
+			int index = source.FindIndex((kv) => KeyValueComparer.KeyComparer.Equals(kv, keyValue));
+
+			if (index != -1)
+			{
+				if (source[index].Value is KeyValues existing && keyValue.Value is KeyValues keyValues)
+				{
+					existing.UnionWithRecursive(keyValues);
+				}
+			}
+			else
+			{
+				source.Add(new KeyValue
+				{
+					Key = keyValue.Key,
+					Value = keyValue.Value switch
+					{
+						string value => value,
+						KeyValues keyValues => keyValues.DedupeRecursive(),
+					},
+					Conditional = keyValue.Conditional,
+				});
+			}
+		}
 	}
 }
