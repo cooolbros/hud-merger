@@ -121,7 +121,7 @@ public partial class VPK
 					Files[key] = new VPKFile
 					{
 						ArchiveIndex = archiveIndex,
-						EntryOffset = entryOffset == short.MaxValue
+						EntryOffset = archiveIndex == short.MaxValue
 							? headerSize + treeSize + entryOffset
 							: entryOffset,
 						EntryLength = entryLength
