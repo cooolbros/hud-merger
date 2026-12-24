@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Linq;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using HUDMerger.Core.Extensions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using VDF.Models;
 
 namespace HUDMerger.Core.Tests.Extensions;
@@ -13,23 +13,23 @@ public class KeyValuesExtensionsTests
 	public void HeaderTest()
 	{
 		// Header
-		Assert.AreEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = new KeyValues(), Conditional = null }]).Header());
+		Assert.IsTrue(Enumerable.SequenceEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = new KeyValues(), Conditional = null }]).Header()));
 
 		// Ignore conditional
-		Assert.AreEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = new KeyValues(), Conditional = "[$WIN32]" }]).Header());
+		Assert.IsTrue(Enumerable.SequenceEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = new KeyValues(), Conditional = "[$WIN32]" }]).Header()));
 
 		// Replace string
-		Assert.AreEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = "", Conditional = null }]).Header());
+		Assert.IsTrue(Enumerable.SequenceEqual([], new KeyValues([new KeyValue { Key = "Resource/HudLayout.res", Value = "", Conditional = null }]).Header()));
 
 		// Return KeyValues
-		Assert.AreEqual([], new KeyValues().Header());
+		Assert.IsTrue(Enumerable.SequenceEqual([], new KeyValues().Header()));
 
 		// Append Header
 		KeyValues keyValues = [];
-		Assert.AreEqual([], keyValues.Header("Resource/HudLayout.res"));
+		Assert.IsTrue(Enumerable.SequenceEqual([], keyValues.Header("Resource/HudLayout.res")));
 		Assert.IsTrue(keyValues.Any((kv) => kv.Key == "Resource/HudLayout.res" && kv.Value is KeyValues));
 
 		// hudanimations_manifest (https://github.com/cooolbros/hud-merger/issues/3)
-		Assert.AreEqual([], new KeyValues().Header("hudanimations_manifest"));
+		Assert.IsTrue(Enumerable.SequenceEqual([], new KeyValues().Header("hudanimations_manifest")));
 	}
 }
