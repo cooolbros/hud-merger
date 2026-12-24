@@ -15,11 +15,7 @@ using VDF.Models;
 
 namespace HUDMerger.Core.Services;
 
-public enum FileType : byte
-{
-	VDF = 0,
-	HUDAnimations = 1
-}
+public readonly union FileType(KeyValues, HUDAnimationsFile);
 
 public partial class HUDFileReaderService : IHUDFileReaderService
 {
@@ -28,7 +24,7 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 	private readonly Lazy<VPK> TF2MiscDirVPK;
 	private readonly Lazy<VPK> PlatformMiscDirVPK;
 
-	private readonly Dictionary<string, dynamic?> Files = [];
+	private readonly Dictionary<string, FileType?> Files = [];
 
 	public HUDFileReaderService(ISettingsService settingsService)
 	{
@@ -37,12 +33,45 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 		PlatformMiscDirVPK = new Lazy<VPK>(() => new VPK(Path.Join(SettingsService.Settings.TeamFortress2Folder, "platform\\platform_misc_dir.vpk")));
 	}
 
-	public void Require(IEnumerable<(HUD hud, string relativePath, FileType type)> filePaths)
+	private string? ReadText(string absolutePath, string relativePath)
+	{
+		if (File.Exists(absolutePath))
+		{
+			return File.ReadAllText(absolutePath);
+		}
+
+		if (TF2MiscDirVPK.Value.Exists(relativePath))
+		{
+			return Encoding.UTF8.GetString(TF2MiscDirVPK.Value.Read(relativePath));
+		}
+
+		// resource/sourceschemebase.res
+		if (PlatformMiscDirVPK.Value.Exists(relativePath))
+		{
+			return Encoding.UTF8.GetString(PlatformMiscDirVPK.Value.Read(relativePath));
+		}
+
+		string tfPath = Path.Join(SettingsService.Settings.TeamFortress2Folder, "tf", relativePath);
+		if (File.Exists(tfPath))
+		{
+			return File.ReadAllText(tfPath);
+		}
+
+		string hl2Path = Path.Join(SettingsService.Settings.TeamFortress2Folder, "hl2", relativePath);
+		if (File.Exists(hl2Path))
+		{
+			return File.ReadAllText(hl2Path);
+		}
+
+		return null;
+	}
+
+	public void Require(IEnumerable<(HUD hud, string relativePath)> filePaths)
 	{
 		HashSet<string> seen = [];
 		List<Exception> exceptions = [];
 
-		void Add(HUD hud, string relativePath, FileType type)
+		void Add(HUD hud, string relativePath)
 		{
 			try
 			{
@@ -56,61 +85,19 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 				}
 #endif
 
-				string? text = new Func<string?>(() =>
-				{
-					if (File.Exists(absolutePath))
-					{
-						return File.ReadAllText(absolutePath);
-					}
-
-					if (TF2MiscDirVPK.Value.Exists(relativePath))
-					{
-						return Encoding.UTF8.GetString(TF2MiscDirVPK.Value.Read(relativePath));
-					}
-
-					// resource/sourceschemebase.res
-					if (PlatformMiscDirVPK.Value.Exists(relativePath))
-					{
-						return Encoding.UTF8.GetString(PlatformMiscDirVPK.Value.Read(relativePath));
-					}
-
-					string tfPath = Path.Join(SettingsService.Settings.TeamFortress2Folder, "tf", relativePath);
-					if (File.Exists(tfPath))
-					{
-						return File.ReadAllText(tfPath);
-					}
-
-					string hl2Path = Path.Join(SettingsService.Settings.TeamFortress2Folder, "hl2", relativePath);
-					if (File.Exists(hl2Path))
-					{
-						return File.ReadAllText(hl2Path);
-					}
-
-					return null;
-				}).Invoke();
-
+				string? text = ReadText(absolutePath, relativePath);
 				if (text == null)
 				{
 					Files[absolutePath] = null;
 					return;
 				}
 
-				switch (type)
+				KeyValues keyValues = VDFSerializer.Deserialize(text);
+				Files[absolutePath] = keyValues;
+				string? directoryName = Path.GetDirectoryName(relativePath);
+				foreach (string baseFile in keyValues.BaseFiles())
 				{
-					case FileType.VDF:
-						KeyValues keyValues = VDFSerializer.Deserialize(text);
-						Files[absolutePath] = keyValues;
-						string? directoryName = Path.GetDirectoryName(relativePath);
-						foreach (string baseFile in keyValues.BaseFiles())
-						{
-							Add(hud, Path.GetRelativePath(".", Path.Join(directoryName, baseFile)), type);
-						}
-						break;
-					case FileType.HUDAnimations:
-						Files[absolutePath] = HUDAnimationsSerializer.Deserialize(text);
-						break;
-					default:
-						throw new UnreachableException();
+					Add(hud, Path.GetRelativePath(".", Path.Join(directoryName, baseFile)));
 				}
 			}
 			catch (VDFSyntaxException exception)
@@ -119,9 +106,9 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 			}
 		}
 
-		foreach ((HUD hud, string relativePath, FileType type) in filePaths)
+		foreach ((HUD hud, string relativePath) in filePaths)
 		{
-			Add(hud, relativePath, type);
+			Add(hud, relativePath);
 		}
 
 		if (exceptions.Count != 0)
@@ -130,11 +117,34 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 		}
 	}
 
-	private dynamic? Read(HUD hud, string relativePath)
+	public void RequireHUDAnimations(IEnumerable<(HUD hud, string relativePath)> filePaths)
+	{
+		List<Exception> exceptions = [];
+
+		foreach ((HUD hud, string relativePath) in filePaths)
+		{
+			string absolutePath = App.PathSeparatorRegex().Replace(Path.GetFullPath(Path.Join(hud.FolderPath, relativePath)), "\\");
+			string? text = ReadText(absolutePath, relativePath);
+			if (text == null)
+			{
+				Files[absolutePath] = null;
+				return;
+			}
+
+			Files[absolutePath] = HUDAnimationsSerializer.Deserialize(text);
+		}
+
+		if (exceptions.Count != 0)
+		{
+			throw new AggregateException(exceptions);
+		}
+	}
+
+	private FileType? Read(HUD hud, string relativePath)
 	{
 		string absolutePath = Path.GetFullPath(Path.Join(hud.FolderPath, relativePath));
 
-		if (Files.TryGetValue(absolutePath, out dynamic? value))
+		if (Files.TryGetValue(absolutePath, out FileType? value))
 		{
 			return value;
 		}
@@ -152,9 +162,8 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 		return Read(hud, relativePath) switch
 		{
 			KeyValues keyValues => keyValues,
-			HUDAnimationsFile => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() as {FileType.HUDAnimations}"),
+			HUDAnimationsFile => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() as HUD Animations"),
 			null => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() but the file does not exist"),
-			_ => throw new UnreachableException()
 		};
 	}
 
@@ -172,9 +181,8 @@ public partial class HUDFileReaderService : IHUDFileReaderService
 		return Read(hud, relativePath) switch
 		{
 			HUDAnimationsFile hudAnimations => hudAnimations,
-			KeyValues => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() as {FileType.VDF}"),
+			KeyValues => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() as VDF"),
 			null => throw new ArgumentException($"The requested file {hud.Name} - \"{relativePath}\" was previously read with Require() but the file does not exist"),
-			_ => throw new UnreachableException()
 		};
 	}
 

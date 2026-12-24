@@ -57,7 +57,7 @@ public partial class Dependencies
 
 	public void Add(IHUDFileReaderService reader, HUD hud)
 	{
-		reader.Require(Files.Select((file) => (hud, file, FileType.VDF)));
+		reader.Require(Files.Select((file) => (hud, file)));
 
 		foreach (string relativePath in Files.ToArray())
 		{

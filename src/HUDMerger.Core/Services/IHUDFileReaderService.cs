@@ -8,7 +8,8 @@ namespace HUDMerger.Core.Services;
 
 public interface IHUDFileReaderService
 {
-	public void Require(IEnumerable<(HUD hud, string relativePath, FileType type)> filePaths);
+	public void Require(IEnumerable<(HUD hud, string relativePath)> filePaths);
+	public void RequireHUDAnimations(IEnumerable<(HUD hud, string relativePath)> filePaths);
 
 	public KeyValues ReadKeyValues(HUD hud, string relativePath);
 	public KeyValues? TryReadKeyValues(HUD hud, string relativePath);

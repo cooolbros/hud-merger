@@ -201,8 +201,8 @@ public class HUD(string folderPath)
 		}
 
 		reader.Require([
-			(source, path, FileType.VDF),
-			(target, path, FileType.VDF)
+			(source, path),
+			(target, path)
 		]);
 
 		HUDLayout sourceHUDLayout = new(reader, source, path);
@@ -412,9 +412,12 @@ public class HUD(string folderPath)
 		}
 
 		reader.Require([
-			(source, "scripts\\hudanimations_manifest.txt", FileType.VDF),
-			(target, "scripts\\hudanimations_manifest.txt", FileType.VDF),
-			(target, $"scripts\\hudanimations_{source.Name}.txt", FileType.HUDAnimations)
+			(source, "scripts\\hudanimations_manifest.txt"),
+			(target, "scripts\\hudanimations_manifest.txt"),
+		]);
+
+		reader.RequireHUDAnimations([
+			(target, $"scripts\\hudanimations_{source.Name}.txt")
 		]);
 
 		string[] hudAnimationsManifestList = reader
@@ -426,7 +429,7 @@ public class HUD(string folderPath)
 			.Select((file) => App.PathSeparatorRegex().Replace(file, "\\"))
 			.ToArray();
 
-		reader.Require(hudAnimationsManifestList.Select((file) => (source, file, FileType.HUDAnimations)));
+		reader.RequireHUDAnimations(hudAnimationsManifestList.Select((file) => (source, file)));
 
 		HUDAnimationsFile targetMergeHUDAnimations = reader.TryReadHUDAnimations(target, $"scripts\\hudanimations_{source.Name}.txt") ?? [];
 
@@ -537,9 +540,9 @@ public class HUD(string folderPath)
 		string[] sides = ["Left", "Top", "Right", "Bottom"];
 
 		reader.Require([
-			(source, "resource\\clientscheme.res", FileType.VDF),
-			(target, $"resource\\clientscheme_{source.Name}.res", FileType.VDF),
-			(target, "resource\\clientscheme.res", FileType.VDF)
+			(source, "resource\\clientscheme.res"),
+			(target, $"resource\\clientscheme_{source.Name}.res"),
+			(target, "resource\\clientscheme.res")
 		]);
 
 		ClientScheme sourceClientScheme = new(reader, source, "resource\\clientscheme.res");
@@ -811,8 +814,8 @@ public class HUD(string folderPath)
 		}
 
 		reader.Require([
-			(source, "resource\\sourcescheme.res", FileType.VDF),
-			(target, "resource\\sourcescheme.res", FileType.VDF)
+			(source, "resource\\sourcescheme.res"),
+			(target, "resource\\sourcescheme.res")
 		]);
 
 		SourceScheme sourceSourceScheme = new(reader, source, "resource\\sourcescheme.res");
@@ -1044,9 +1047,9 @@ public class HUD(string folderPath)
 			return null;
 		}
 
-		List<(HUD hud, string relativePath, FileType type)> required = [
-			(source, "resource\\chat_english.txt", FileType.VDF),
-			(target, "resource\\chat_english.txt", FileType.VDF),
+		List<(HUD hud, string relativePath)> required = [
+			(source, "resource\\chat_english.txt"),
+			(target, "resource\\chat_english.txt"),
 		];
 
 		List<string> languages = ["english"];
@@ -1056,8 +1059,8 @@ public class HUD(string folderPath)
 		if (settingsLanguage != "english")
 		{
 			required.AddRange([
-				(source, $"resource\\chat_{settingsLanguage}.txt", FileType.VDF),
-				(target, $"resource\\chat_{settingsLanguage}.txt", FileType.VDF),
+				(source, $"resource\\chat_{settingsLanguage}.txt"),
+				(target, $"resource\\chat_{settingsLanguage}.txt"),
 			]);
 			languages.Add(settingsLanguage);
 		}
@@ -1179,7 +1182,7 @@ public class HUD(string folderPath)
 		IEnumerable<string> images = dependencies.Images.Concat(dependencies.PreloadImages);
 
 		reader.Require([
-			..images.Select((image) => (source, $"{image}.vmt", FileType.VDF)),
+			..images.Select((image) => (source, $"{image}.vmt")),
 		]);
 
 		foreach (string image in images)
@@ -1211,8 +1214,8 @@ public class HUD(string folderPath)
 		}
 
 		reader.Require([
-			(target, "resource\\ui\\mainmenuoverride.res", FileType.VDF),
-			(target, "resource\\ui\\mainmenuoverride_preload.res", FileType.VDF)
+			(target, "resource\\ui\\mainmenuoverride.res"),
+			(target, "resource\\ui\\mainmenuoverride_preload.res")
 		]);
 
 		KeyValues mainmenuKeyValues = reader.ReadKeyValues(target, "resource\\ui\\mainmenuoverride.res");
@@ -1278,7 +1281,7 @@ public class HUD(string folderPath)
 	private static Action<IHUDFileWriterService>? MergeInfoVDF(IHUDFileReaderService reader, HUD source, HUD target, Dependencies dependencies, ISettingsService settingsService)
 	{
 		reader.Require([
-			(target, "info.vdf", FileType.VDF)
+			(target, "info.vdf")
 		]);
 
 		KeyValues? keyValues = null;
