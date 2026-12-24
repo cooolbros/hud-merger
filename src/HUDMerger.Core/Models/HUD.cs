@@ -468,7 +468,7 @@ public class HUD(string folderPath)
 					switch (statement)
 					{
 						case Animate animate when animate.Property.Contains("color", StringComparison.OrdinalIgnoreCase):
-							dependencies.ClientScheme.Colours.Add(animate.Property);
+							dependencies.ClientScheme.Colours.Add(animate.Value);
 							break;
 						case RunEvent runEvent:
 							Add(runEvent.Event);
