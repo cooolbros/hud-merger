@@ -151,20 +151,20 @@ public partial class MainWindowViewModel : ViewModelBase
 #if !DEBUG
 			static bool PathContainsPath(string parentDir, string subDir)
 			{
-				string relativeDirectory = Path.GetRelativePath(parentDir, subDir);
-				return !relativeDirectory.StartsWith("..") && !Path.IsPathRooted(relativeDirectory);
+				string relativeDirectory = System.IO.Path.GetRelativePath(parentDir, subDir);
+				return !relativeDirectory.StartsWith("..") && !System.IO.Path.IsPathRooted(relativeDirectory);
 			}
 
-			bool teamFortress2FolderContainsTarget = PathContainsPath(Path.Join(SettingsService.Settings.TeamFortress2Folder, "tf\\custom"), _mainWindowViewModel.TargetHUD!.FolderPath);
+			bool teamFortress2FolderContainsTarget = PathContainsPath(System.IO.Path.Join(SettingsService.Settings.TeamFortress2Folder, "tf\\custom"), TargetHUD!.FolderPath);
 
-			Process[] processes;
+			System.Diagnostics.Process[] processes;
 
 			if (teamFortress2FolderContainsTarget)
 			{
 				processes = [
-					..Process.GetProcessesByName("hl2"),
-					..Process.GetProcessesByName("tf"),
-					..Process.GetProcessesByName("tf_win64"),
+					..System.Diagnostics.Process.GetProcessesByName("hl2"),
+					..System.Diagnostics.Process.GetProcessesByName("tf"),
+					..System.Diagnostics.Process.GetProcessesByName("tf_win64"),
 				];
 			}
 			else
