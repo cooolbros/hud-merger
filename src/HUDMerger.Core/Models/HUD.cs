@@ -341,7 +341,7 @@ public class HUD(string folderPath)
 				KeyValues header = keyValues.Header();
 
 				List<KeyValue> removeList = header
-					.Where((entry) => dependencies.HUDLayout.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
+					.Where((entry) => dependenciesSet.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
 					.ToList();
 
 				foreach (KeyValue entry in removeList)
